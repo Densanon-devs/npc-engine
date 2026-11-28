@@ -24,7 +24,7 @@ active_quests:
     name: "Tam's Trail"
     description: "Kael's apprentice Tam vanished into the forbidden forest. Find any trace of him."
     status: "available"
-    reward: "Custom weapon forged by Kael"
+    reward: "A custom weapon forged by Kael"
     objectives:
       - "Talk to Kael about his apprentice"
       - "Search the forest edge for clues"

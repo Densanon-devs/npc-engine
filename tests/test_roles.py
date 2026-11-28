@@ -98,6 +98,10 @@ def test_profile_facts_become_the_npcs_own_words():
         "I'm the village healer, trained in herbal medicine."
     assert first_person_text("Pip found a glowing stone near the forest. He will trade it for something valuable.", "Pip") == \
         "I found a glowing stone near the forest. I will trade it for something valuable."
+    # Quest objectives open on an imperative, not a name: the NPC's his/her/he stays theirs.
+    assert first_person_text("Meet Elara at her hut at sunset", "Elara") == "Meet me at my hut at sunset."
+    assert first_person_text("Bring Pip something he considers valuable", "Pip") == "Bring me something I consider valuable."
+    assert first_person_text("Find Tam or evidence of his fate", "Kael") == "Find Tam or evidence of his fate."
 
 
 # ── Acts and guards ──────────────────────────────────────────────────────────────────────────

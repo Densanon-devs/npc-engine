@@ -158,6 +158,11 @@ def first_person_text(text: str, name: str, role: str = "") -> str:
 # Capitalised words that open a sentence without naming anyone.
 _SENTENCE_OPENERS = {"i", "my", "the", "a", "an", "there", "this", "that", "it", "every", "some", "one",
                      "two", "three", "four", "five", "ships", "smugglers", "someone", "something"}
+# Imperatives that open a quest objective ("Meet Elara at her hut"): a verb, not a person.
+_IMPERATIVES = {"ask", "bring", "climb", "compare", "descend", "do", "eliminate", "enter", "examine", "explore",
+                "find", "gather", "listen", "meet", "patrol", "receive", "recover", "report", "restore",
+                "return", "search", "sit", "speak", "talk", "tell", "track", "take", "go", "help", "give",
+                "deliver", "escort", "protect", "guard", "clear", "defeat", "investigate", "retrieve", "visit"}
 _NOT_PERSON_BEFORE = {"the", "of", "a", "an", "in", "from", "to", "at", "on", "near", "past", "across", "beyond"}
 
 
@@ -169,7 +174,7 @@ def _own_pronouns(s: str) -> str:
     out, other = [], False
     for i, w in enumerate(words):
         bare = re.sub(r"[^\w]", "", w)
-        if i == 0 and bare and bare[0].isupper() and bare.lower() not in _SENTENCE_OPENERS:
+        if i == 0 and bare and bare[0].isupper() and bare.lower() not in _SENTENCE_OPENERS                 and bare.lower() not in _IMPERATIVES:
             other = True  # "Elena did not die... she was poisoned": she is Elena
         elif i > 0 and bare and bare[0].isupper() and bare not in ("I", "My"):
             prev = re.sub(r"[^\w]", "", words[i - 1]).lower()
