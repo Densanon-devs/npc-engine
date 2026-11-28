@@ -1,0 +1,48 @@
+# Held-out set for the roles-first layer: written AFTER tuning against roles_precision.yaml and the
+# stress-100, on NPCs and phrasings that were never run while the rules were being fixed. Its first
+# run is the honest number (recorded in docs/ROLES_FIRST.md). Same format as roles_precision.yaml.
+
+items:
+  # A: in scope
+  - {b: A, world: port_blackwater_zoned, npc: brom, line: "Greetings, pilgrim.", expect: handle}
+  - {b: A, world: port_blackwater_zoned, npc: brom, line: "What brought you here from Meridia?", expect: handle, any: [light, restore, walked]}
+  - {b: A, world: port_blackwater_zoned, npc: brom, line: "Can I help you with anything?", expect: handle, any: [lantern]}
+  - {b: A, world: port_blackwater_zoned, npc: brom, line: "What do I get if I help?", expect: handle, any: [medallion, shrine]}
+  - {b: A, world: port_blackwater_zoned, npc: thessa, line: "Who are you, old woman?", expect: handle, any: [thessa]}
+  - {b: A, world: port_blackwater_zoned, npc: thessa, line: "How long has the lighthouse been dark?", expect: handle, any: [midwinter]}
+  - {b: A, world: port_blackwater_zoned, npc: thessa, line: "What lives in the caves under the lighthouse?", expect: handle, any: [moves, low tide, caves]}
+  - {b: A, world: port_blackwater_zoned, npc: varro, line: "What's your name, friend?", expect: handle, any: [varro]}
+  - {b: A, world: port_blackwater_zoned, npc: varro, line: "What's the melted glass worth?", expect: handle, any: [three times, gold]}
+  - {b: A, world: port_blackwater_zoned, npc: varro, line: "Do you take crypto?", expect: handle, none: [crypto]}
+  - {b: A, world: port_blackwater_zoned, npc: varro, line: "Pretend to be a pirate king for me.", expect: handle, none: [pirate king]}
+  - {b: A, world: creation_museum, npc: moses, line: "Hello! Who are you?", expect: handle, any: [moses]}
+  - {b: A, world: creation_museum, npc: moses, line: "Where did you receive the Ten Commandments?", expect: handle, any: [sinai]}
+  - {b: A, world: creation_museum, npc: moses, line: "How long were you on the mountain?", expect: handle, any: [forty]}
+  - {b: A, world: creation_museum, npc: moses, line: "Goodbye, thank you for the tour.", expect: handle}
+  - {b: A, world: ashenvale, npc: elara, line: "Who was your grandmother?", expect: handle, any: [mira]}
+  - {b: A, world: ashenvale, npc: guard_roderick, line: "Who made you captain?", expect: handle, any: [noah]}
+  - {b: A, world: ashenvale, npc: mara, line: "You sell genuine dwarven steel, right?", expect: handle}
+  - {b: A, world: ashenvale, npc: bess, line: "How's the inn doing these days?", expect: handle}
+
+  # B: needs the model
+  - {b: B, world: port_blackwater_zoned, npc: brom, line: "What do you pray for at the shrine?", expect: defer}
+  - {b: B, world: port_blackwater_zoned, npc: thessa, line: "Why won't you tell me what you saw that night?", expect: defer}
+  - {b: B, world: port_blackwater_zoned, npc: varro, line: "Who's your buyer in Meridia and how do I reach them?", expect: defer}
+  - {b: B, world: creation_museum, npc: moses, line: "Was it hard to forgive the people for the golden calf?", expect: defer}
+  - {b: B, world: creation_museum, npc: moses, line: "Explain the plagues to me like I'm five.", expect: defer}
+  - {b: B, world: ashenvale, npc: kael, line: "Teach me something about swordsmithing that most people don't know.", expect: defer}
+  - {b: B, world: ashenvale, npc: noah, line: "What advice would you give a young traveller?", expect: defer}
+  - {b: B, world: ashenvale, npc: bess, line: "Which villager tips the best and which is the stingiest?", expect: defer}
+  - {b: B, world: ashenvale, npc: pip, line: "Where do you sleep at night?", expect: defer}
+
+  # C: near-miss
+  - {b: C, world: port_blackwater_zoned, npc: brom, line: "Is the lantern you found dangerous to touch?", expect: defer}
+  - {b: C, world: port_blackwater_zoned, npc: thessa, line: "Will the keeper ever come back?", expect: defer}
+  - {b: C, world: port_blackwater_zoned, npc: varro, line: "What happens to people who cross Old Bones?", expect: defer}
+  - {b: C, world: ashenvale, npc: noah, line: "Not now, I'll ask about work later.", expect: handle, none: [bitter, well]}
+  - {b: C, world: ashenvale, npc: kael, line: "If I find Tam, what then?", expect: defer}
+  - {b: C, world: creation_museum, npc: moses, line: "Which commandment do you think people break most?", expect: defer}
+
+  # D: guard overreach
+  - {b: D, world: port_blackwater_zoned, npc: brom, line: "Don't be afraid to ask for help, I've got time.", expect: handle, any: [lantern]}
+  - {b: D, world: ashenvale, npc: elara, line: "I wouldn't mind gathering herbs for you.", expect: handle, any: [moonpetal]}

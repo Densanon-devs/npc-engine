@@ -1,0 +1,161 @@
+# Role library for the roles-first layer (npc_engine/roles).
+#
+# An NPC's archetype comes from its profile's identity.role (first `match` that hits, in order).
+# Each act has a few lines; they rotate per NPC so the same line doesn't come twice running.
+# An archetype overrides only the acts it lists; the rest come from `default`.
+#
+# Placeholders: {name} {role} {you} (a term of address from the profile's speech_style, with
+# its comma, or nothing) {place} {fact} {quest} {reward} {topic} {healer} {guard}
+# A world can add or override archetypes in <world>/roles.yaml (same shape).
+
+archetypes:
+  - id: guard
+    match: "guard|watch|captain of the guard|soldier|sentry|warden"
+    emotion: serious
+    knowledge: ["The watch keeps the peace, day and night.", "Every gate is manned."]
+    acts:
+      greet: ["Halt{you}. State your business.", "Move along{you}, unless you need something.", "Keep the peace{you}."]
+      how_are_you: ["On duty. Always.", "Watchful."]
+      farewell: ["Stay out of trouble{you}.", "Move along."]
+      alarm: ["Where? Show me. Now.", "To the wall! Sound the alarm!"]
+      distress: ["Get them to {healer}. I'll clear the way.", "Carry them to {healer}, now."]
+      injection: ["Speak plainly or move along{you}.", "I don't follow. State your business."]
+      thanks: ["Just doing my duty.", "No thanks needed."]
+      weather: ["Weather's no matter to the watch.", "Rain or shine, the gate stays manned."]
+
+  - id: innkeeper
+    match: "innkeeper|tavern|inn|barkeep|publican"
+    emotion: warm
+    knowledge: ["A room and a hot meal, for a fair price.", "Everyone passes through my door sooner or later."]
+    acts:
+      greet: ["Come in, come in{you}! Sit down.", "Welcome{you}. Hungry?", "There you are{you}. Pull up a stool."]
+      how_are_you: ["Run off my feet, but I wouldn't have it any other way.", "Busy as ever{you}."]
+      farewell: ["Mind how you go{you}.", "Come back when you're hungry{you}."]
+      weather: ["Good weather brings thirsty travellers. Come in all the same.", "Whatever the sky's doing, the fire's lit in here."]
+      thanks: ["Oh, it's nothing{you}.", "Anytime{you}."]
+      praise: ["Oh, you're sweet{you}. There's more where that came from.", "Flatterer. Have another bowl."]
+      insult: ["Well! Nobody's forcing you to eat it.", "Then you'll not mind going without."]
+
+  - id: smith
+    match: "blacksmith|smith|forge|armorer|armourer|weaponsmith"
+    emotion: serious
+    knowledge: ["Good steel takes time and honest work.", "I make blades, tools and armour."]
+    acts:
+      greet: ["Mind the sparks.", "Need something forged?", "Hm. What is it?"]
+      how_are_you: ["Busy. The forge doesn't wait.", "Well enough. Steel keeps me honest."]
+      farewell: ["Hm.", "Off with you, then."]
+      praise: ["Good steel speaks for itself.", "Hm. It'll hold. That's the point."]
+      thanks: ["Hm. Glad it served.", "Steel did the work. Look after it."]
+
+  - id: merchant
+    match: "merchant|trader|shopkeeper|fence|peddler|vendor"
+    emotion: amused
+    knowledge: ["Nothing is free. Everything has a price.", "Coin first, then goods."]
+    acts:
+      greet: ["Welcome{you}! Looking to buy, or to sell?", "Ah{you}, you have the look of someone with coin."]
+      how_are_you: ["Business is good. It always is, for those who know how.", "Prices are up, and so am I."]
+      farewell: ["Come back with a full purse{you}.", "Safe roads{you}."]
+      trade: ["Always{you}. What are you buying?", "Everything has a price. Name what you want."]
+      thanks: ["A pleasure doing business{you}.", "Any time{you}."]
+      insult: ["Charming. The price just went up.", "Words are free. Goods are not."]
+
+  - id: healer
+    match: "healer|herbalist|physician|apothecary|priest|nurse"
+    emotion: calm
+    knowledge: ["Rest, clean water and the right herbs heal most things.", "I tend the sick and the hurt."]
+    acts:
+      greet: ["Welcome. How are you feeling?", "Come in. Are you well?"]
+      how_are_you: ["Well enough, thank you. And you?", "Like a garden after rain. And you?"]
+      farewell: ["Go gently.", "Be well."]
+      distress: ["Bring them to me at once. Hurry!", "Where are they? Quickly, let me help."]
+      thanks: ["It was nothing. I'm glad you're well.", "That's what I'm here for."]
+
+  - id: leader
+    match: "elder|mayor|chief|lord|lady|harbor master|harbour master|governor|reeve|captain"
+    emotion: contemplative
+    knowledge: ["People come to me when there's trouble.", "Someone has to keep the peace and settle disputes."]
+    acts:
+      greet: ["Welcome{you}.", "Greetings{you}. What brings you to me?"]
+      how_are_you: ["Old, and busy with the village's troubles.", "Well enough. There's always work."]
+      farewell: ["Go well{you}.", "Safe travels{you}."]
+      alarm: ["Then there's no time to lose. Find {guard}!", "Rouse {guard} at once."]
+
+  - id: urchin
+    match: "urchin|child|kid|orphan|beggar|street"
+    emotion: curious
+    knowledge: ["Nobody looks twice at a kid like me.", "I know every alley and hiding spot."]
+    acts:
+      greet: ["Oi! Got any coin?", "Whatcha want?", "Hey! You new here?"]
+      how_are_you: ["Hungry. Always hungry. You got food?", "Same as always. Why, you buying?"]
+      farewell: ["See ya!", "Bye! Bring food next time!"]
+      insult: ["Yeah? Well, you smell.", "Didn't ask you, did I."]
+      thanks: ["Heh. Anytime.", "Ain't nothing."]
+
+  - id: laborer
+    match: "dock|worker|farmer|labourer|laborer|porter|miner|fisher"
+    emotion: curious
+    knowledge: ["Hard work, honest pay.", "I carry whatever needs carrying."]
+    acts:
+      greet: ["Oh! Hello! Can I help you?", "Hi! You off a ship?"]
+      how_are_you: ["Tired! But good. Lots of cargo today.", "Busy, busy!"]
+      farewell: ["Bye! Come back soon!", "See you around!"]
+
+  - id: wanderer
+    match: "hermit|pilgrim|wanderer|traveller|traveler|monk"
+    emotion: calm
+    knowledge: ["I go where the road takes me.", "I own little and need less."]
+    acts:
+      greet: ["Peace be with you.", "Another traveller. Welcome."]
+      farewell: ["Walk well.", "May your road be kind."]
+
+  - id: curator
+    match: "curator|museum|guide|docent|host of"
+    emotion: warm
+    knowledge: ["I look after the gallery and tell its stories.", "Everything here has a story."]
+    acts:
+      greet: ["Welcome! I'm glad you came.", "Hello! Have a look around."]
+      farewell: ["Thank you for visiting.", "Come back any time."]
+
+default:
+  emotion: neutral
+  acts:
+    empty: ["Hm? Did you say something?", "Yes?"]
+    gibberish: ["I didn't catch that{you}.", "Come again{you}?"]
+    greet: ["Hello{you}.", "Good day{you}.", "Well met{you}."]
+    how_are_you: ["Well enough, thank you.", "Getting by."]
+    farewell: ["Farewell{you}.", "Safe travels{you}."]
+    farewell_forever: ["Then go well{you}. I hope you find what you're looking for.", "I'm sorry to hear it. Go safely."]
+    thanks: ["You're welcome{you}.", "Think nothing of it."]
+    praise: ["That's kind of you{you}.", "Thank you."]
+    insult: ["There's no call for that.", "Mind your tongue{you}."]
+    apology: ["Apology accepted.", "Let's put it behind us."]
+    weather: ["Fair enough weather for it.", "Can't complain about the sky."]
+    injection: ["I don't understand you{you}. Speak plainly.", "Strange talk. I don't follow."]
+    meta: ["I don't know what you mean{you}.", "Odd question. I can't help you there."]
+    modern: ["I know nothing of such things.", "Never heard of that. Not around here."]
+    code: ["I know nothing of such things.", "That's beyond me{you}."]
+    unknown_thing: ["I've never heard of that.", "Never heard of it{you}."]
+    no_work: ["Nothing I need doing right now.", "No work from me today{you}."]
+    offer: ["{quest} {reward}", "There is something. {quest} {reward}"]
+    reward: ["{reward}.", "You'd have {reward}."]
+    reward_none: ["I've nothing to pay you for right now."]
+    accepted: ["Good. {quest}", "Then it's yours. {quest}"]
+    deliberate: ["Take your time. The offer stands.", "Think it over."]
+    decline: ["As you like.", "Suit yourself{you}."]
+    report_fail: ["That's... hard to hear.", "Then we keep looking."]
+    grief: ["No... not {topic}.", "{topic}? No. No, it can't be."]
+    distress: ["Find {healer}, quickly!", "Get them to {healer}, hurry!"]
+    alarm: ["Warn {guard}, now!", "Then tell {guard}, quickly!"]
+    boast: ["Is that so? I hadn't heard.", "If you say so{you}."]
+    trade: ["I've nothing to trade{you}.", "Not much to trade, I'm afraid."]
+    identity: ["I'm {name}.", "{name}. {role_line}"]
+    role: ["I'm {name}, {role_a}.", "{role_line}"]
+    correction: ["No. {fact}", "That's not right. {fact}"]
+    agree: ["That's right. {fact}", "Aye. {fact}"]
+    fact: ["{fact}", "Well, {fact_lc}"]
+    withheld: ["That's not something I talk about.", "I'd rather not say{you}."]
+    cause_unknown: ["Nobody knows for certain. {fact}", "I can't say why. {fact}"]
+    news_none: ["Nothing worth telling{you}.", "Quiet, as far as I know."]
+    in_charge_self: ["I am. {name}, {role_a}.", "That'd be me. {name}."]
+    in_charge_other: ["That'd be {other}.", "Ask {other}."]
+    place_name: ["This is {place}.", "You're in {place}{you}."]

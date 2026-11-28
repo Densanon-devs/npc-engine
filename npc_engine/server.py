@@ -281,6 +281,20 @@ def create_app():
             raise HTTPException(status_code=404, detail=result["error"])
         return result
 
+    @app.get("/quests/{quest_id}/follow_up")
+    async def quest_follow_up(quest_id: str):
+        """The quest this one's resolution opens (story grammar section 16). Proposal only."""
+        engine = get_engine()
+        result = engine.propose_follow_up(quest_id)
+        if "error" in result:
+            raise HTTPException(status_code=404, detail=result["error"])
+        return result
+
+    @app.get("/roles/stats")
+    async def roles_stats():
+        """How many lines the roles-first layer answered vs. sent to the model."""
+        return get_engine().get_route_stats()
+
     @app.post("/npc/trust")
     async def adjust_trust(req: TrustAdjustRequest):
         """Directly adjust an NPC's trust level. For game-triggered events."""

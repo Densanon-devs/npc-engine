@@ -198,6 +198,30 @@ trust_ripple:
 - Trust ripple: `npc_engine/social/reputation.py` + config `trust_ripple`
 - Social graph: `npc_engine/social/network.py`
 
+## Roles first — model where necessary
+
+`npc_engine/roles/` answers the player lines an NPC's role, profile and the story grammar already
+settle — greetings, identity, facts (gated by trust), claims, quests, news, refusals — with no
+model, in under a millisecond. Everything else (opinions, hypotheticals, feelings, creative asks,
+anything the profile doesn't cover) goes to PIE unchanged. **Precision over recall:** a line is
+answered only when every sentence is understood and a fact holds the kind of answer asked.
+It never changes game state. `config.yaml` `roles: {mode: first|off}`; `GET /roles/stats`.
+
+| File | Job |
+|---|---|
+| `roles/acts.py` | what a line is doing; open questions and guarded quest acts |
+| `roles/facts.py` | retrieval over the profile, trust gates, answer-type checks, claim checks |
+| `roles/voice.py` | profile facts into the NPC's own words ("Fought in…" → "I fought…") |
+| `roles/library.py` + `data/roles/roles.yaml` | archetypes (guard, innkeeper, smith, merchant, healer, leader, …) and their lines |
+| `roles/grammar.py` + `data/story_grammar/` | the Master Taxonomy of Stories & Quests (294 components) and how quests use it |
+| `roles/emergence.py` | a resolved quest proposes the next problem (`GET /quests/{id}/follow_up`) |
+| `roles/responder.py` | ties it together; returns a reply or a deferral with its reason |
+
+World-building reference: `docs/reference/Master_Taxonomy_of_Stories_and_Quests.docx` →
+`python scripts/import_story_grammar.py` → `data/story_grammar/taxonomy.yaml` + `docs/STORY_GRAMMAR.md`.
+Tests: `python tests/test_roles.py` (offline); bench: `python bench_roles.py [-v] [--set ...]`.
+Full write-up and numbers: `docs/ROLES_FIRST.md`.
+
 ## Story Director — Cardinal-style overseer
 
 A world-level narrative AI that watches the world, generates new
