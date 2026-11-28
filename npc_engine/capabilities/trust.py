@@ -47,6 +47,41 @@ _NEGATIVE_PATTERNS = [
     r"\b(?:useless|worthless|pathetic|waste)\b",
 ]
 
+_APOLOGY_PATTERNS = [
+    r"\b(?:sorry|apologi[sz]e|my apologies|apology)\b",
+    r"\b(?:forgive me|i was wrong|didn'?t mean|meant no)\b",
+]
+
+_POSITIVE_COMPILED = [re.compile(p) for p in _POSITIVE_PATTERNS]
+_NEGATIVE_COMPILED = [re.compile(p) for p in _NEGATIVE_PATTERNS]
+_APOLOGY_COMPILED = [re.compile(p) for p in _APOLOGY_PATTERNS]
+
+
+def is_negative_query(query: str) -> bool:
+    """True when the player's query matches a hostile-sentiment pattern.
+
+    Public so the postgen relational guard can share the exact sentiment
+    definition trust uses for its -5 delta — one pattern list, no drift.
+    """
+    q = query.lower()
+    return any(p.search(q) for p in _NEGATIVE_COMPILED)
+
+
+def is_positive_query(query: str) -> bool:
+    """True when the player's query matches a positive-sentiment pattern."""
+    q = query.lower()
+    return any(p.search(q) for p in _POSITIVE_COMPILED)
+
+
+def is_apology_query(query: str) -> bool:
+    """True when the player's query contains an explicit apology.
+
+    A turn that is BOTH hostile and apologetic ("sorry, but you're an
+    idiot") counts as hostile — callers check is_negative_query first.
+    """
+    q = query.lower()
+    return any(p.search(q) for p in _APOLOGY_COMPILED)
+
 _DEFAULT_THRESHOLDS = {
     "wary": 0,
     "neutral": 25,
@@ -79,6 +114,9 @@ class TrustCapability(Capability):
         self.trend: str = "stable"  # "rising", "stable", "falling"
         self.last_interaction: float = time.time()
         self._previous_level: int = self.level
+        # Consecutive player turns matching hostile sentiment. Feeds the
+        # postgen relational guard's respectful-withdrawal trigger.
+        self.consecutive_negative: int = 0
 
         # Configuration
         self.thresholds = yaml_config.get("thresholds", _DEFAULT_THRESHOLDS)
@@ -110,6 +148,20 @@ class TrustCapability(Capability):
         # Calculate trust delta from player query
         delta = self._calculate_delta(query, shared_state)
         self.level = max(0, min(100, self.level + delta))
+
+        # Hostility streak: hostile turns extend it; civil turns DECAY it
+        # rather than resetting (decay -1, explicit apology -2). Full
+        # reset was both too forgiving (one "sorry" after four insults
+        # instantly cleared withdrawal) and exploitable (alternating
+        # insult/civil turns could never accumulate a streak). With
+        # decay, token civility between insults still nets +1 per cycle,
+        # and recovery from a deep streak is a process, not a switch.
+        if is_negative_query(query):
+            self.consecutive_negative += 1
+        elif is_apology_query(query):
+            self.consecutive_negative = max(0, self.consecutive_negative - 2)
+        else:
+            self.consecutive_negative = max(0, self.consecutive_negative - 1)
 
         # Update trend
         if self.level > self._previous_level:
@@ -152,10 +204,19 @@ class TrustCapability(Capability):
                 break  # Max +1 from sentiment per turn
 
         # Negative sentiment
+        is_hostile = False
         for pattern in _NEGATIVE_PATTERNS:
             if re.search(pattern, query_lower):
                 delta -= 5
+                is_hostile = True
                 break  # Max -5 from sentiment per turn
+
+        # Explicit apology — a small mend, deliberately less than one
+        # hostile turn's -5, so lost trust is only fully rebuilt through
+        # sustained good interactions. Hostile turns can't claim it
+        # ("sorry, but you're an idiot" is hostile).
+        if not is_hostile and is_apology_query(query_lower):
+            delta += 2
 
         # Quest-related trust changes (from shared_state or player_quests)
         player_quests = shared_state.get("player_quests", [])
@@ -205,6 +266,7 @@ class TrustCapability(Capability):
             "tier": self._get_tier(),
             "interactions": self.interactions,
             "trend": self.trend,
+            "consecutive_negative": self.consecutive_negative,
         }
 
     def on_event(self, event: str, shared_state: dict) -> None:
@@ -221,6 +283,7 @@ class TrustCapability(Capability):
             "interactions": self.interactions,
             "trend": self.trend,
             "last_interaction": self.last_interaction,
+            "consecutive_negative": self.consecutive_negative,
         }
 
     def load_state(self, state: dict) -> None:
@@ -229,3 +292,4 @@ class TrustCapability(Capability):
         self.trend = state.get("trend", "stable")
         self.last_interaction = state.get("last_interaction", time.time())
         self._previous_level = self.level
+        self.consecutive_negative = state.get("consecutive_negative", 0)
