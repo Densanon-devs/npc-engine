@@ -197,6 +197,8 @@ class RoleResponder:
             return Reply(say(k), emo(k), k)
         if k in ("report_done", "report_fail"):
             q = self._quest_for(act.text, active + ([offered] if offered else []) + available)
+            if q is None and len(active) == 1:   # "It's done." with one job running can only mean that job
+                q = active[0]
             if q is None:
                 return None
             if k == "report_fail":

@@ -141,16 +141,17 @@ def first_person_text(text: str, name: str, role: str = "") -> str:
     """A passage (a quest description): each sentence converted; a sentence opening on 'He'/'She'
     right after one about the NPC refers to the NPC too."""
     sentences = re.split(r"(?<=[.!?])\s+", text.strip())
-    out, prev_self = [], False
+    out, prev_self, prev_other = [], False, False
     for sent in sentences:
         if prev_self and re.match(r"^(He|She)\s", sent):
             sent = re.sub(r"^(He|She)\s+(\w+)", lambda m: "I " + (_base(m.group(2)) if m.group(2) in _VERB_S or m.group(2) in _IRREGULAR else m.group(2)), sent)
             out.append(sent)
             continue
         spoken = first_person(sent, name, role)
-        if prev_self and spoken == first_person(sent, "\x00", role):  # untouched, but follows one about the NPC:
-            spoken = _own_pronouns(spoken)                           # "Help him understand" -> "Help me understand"
+        if prev_self and not prev_other and spoken == first_person(sent, "\x00", role):
+            spoken = _own_pronouns(spoken)  # untouched, after one about the NPC: "Help him understand" -> "Help me"
         prev_self = spoken.startswith(("I ", "My ", "I'm "))
+        prev_other = _names_other(sent, name)  # "...apprentice Tam vanished. Find any trace of him": him is Tam
         out.append(spoken)
     return " ".join(out)
 
@@ -164,6 +165,21 @@ _IMPERATIVES = {"ask", "bring", "climb", "compare", "descend", "do", "eliminate"
                 "return", "search", "sit", "speak", "talk", "tell", "track", "take", "go", "help", "give",
                 "deliver", "escort", "protect", "guard", "clear", "defeat", "investigate", "retrieve", "visit"}
 _NOT_PERSON_BEFORE = {"the", "of", "a", "an", "in", "from", "to", "at", "on", "near", "past", "across", "beyond"}
+
+
+def _names_other(sentence: str, name: str) -> bool:
+    """Does the sentence name a person other than the NPC: a capitalised word mid-sentence that isn't
+    a place after 'the'/'of'/'in'... or part of a run of capitals?"""
+    forms = {f.lower() for f in name_forms(name)}
+    words = sentence.split(" ")
+    for i in range(1, len(words)):
+        bare = re.sub(r"[^\w]", "", words[i])
+        prev = re.sub(r"[^\w]", "", words[i - 1])
+        if bare and bare[0].isupper() and bare not in ("I", "My") and bare.lower() not in forms \
+                and re.sub(r"s$", "", bare.lower()) not in forms \
+                and prev.lower() not in _NOT_PERSON_BEFORE and not (prev and prev[0].isupper()):
+            return True
+    return False
 
 
 def _own_pronouns(s: str) -> str:

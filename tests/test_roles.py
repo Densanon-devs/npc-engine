@@ -102,6 +102,16 @@ def test_profile_facts_become_the_npcs_own_words():
     assert first_person_text("Meet Elara at her hut at sunset", "Elara") == "Meet me at my hut at sunset."
     assert first_person_text("Bring Pip something he considers valuable", "Pip") == "Bring me something I consider valuable."
     assert first_person_text("Find Tam or evidence of his fate", "Kael") == "Find Tam or evidence of his fate."
+    # After a sentence naming someone else, a bare "him" is them, not the NPC.
+    assert first_person_text("Kael's apprentice Tam vanished into the forbidden forest. Find any trace of him.", "Kael") \
+        == "My apprentice Tam vanished into the forbidden forest. Find any trace of him."
+
+
+def test_its_done_with_one_job_running_means_that_job():
+    r = _responder()
+    _say(r, "noah", "Any work for me?")
+    out = _say(r, "noah", "It's done.", quest_status={"bitter_well": "active"})
+    assert out.act == "report_done" and out.dialogue
 
 
 # ── Acts and guards ──────────────────────────────────────────────────────────────────────────
