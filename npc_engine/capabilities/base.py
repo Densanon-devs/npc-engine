@@ -21,7 +21,10 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from npc_engine.steering import SteeringSignal
 
 logger = logging.getLogger(__name__)
 
@@ -169,10 +172,23 @@ class CapabilityManager:
                         f"but '{dep}' is not enabled. Add it to the capabilities section."
                     )
 
-    def build_all_contexts(self, query: str, token_budget: int = 200) -> str:
+    def build_all_contexts(
+        self,
+        query: str,
+        token_budget: int = 200,
+        steering: "Optional[SteeringSignal]" = None,
+    ) -> str:
         """
         Call build_context on all active capabilities, compose within token budget.
         Higher-priority capabilities get space first; lowest-priority truncated if over.
+
+        Parameters
+        ----------
+        steering : optional SteeringSignal
+            When provided and active (urgency > 0, capability_weights non-empty),
+            the capability sort order is biased toward steered capabilities.
+            Zero / None steering reproduces exact baseline sort (no side-effects).
+            See npc_engine/steering.py for the projection invariants.
         """
         if not self.capabilities:
             return ""
@@ -182,6 +198,10 @@ class CapabilityManager:
             try:
                 ctx = cap.build_context(query, self.shared_state)
                 if ctx and ctx.context_fragment.strip():
+                    # Attach capability name so the steering layer can look up weights.
+                    # This is a lightweight annotation that does not affect non-steering
+                    # callers (they sort by ctx.priority as before).
+                    ctx._cap_name = cap.name  # type: ignore[attr-defined]
                     contexts.append(ctx)
             except Exception as e:
                 logger.error(f"Capability '{cap.name}' build_context failed: {e}")
@@ -189,8 +209,14 @@ class CapabilityManager:
         if not contexts:
             return ""
 
-        # Sort by priority descending — highest priority gets budget first
-        contexts.sort(key=lambda c: c.priority, reverse=True)
+        # Sort by priority descending — highest priority gets budget first.
+        # With an active steering signal the sort is biased via steer_capability_priorities;
+        # at zero/None steering it reduces to the baseline sort exactly.
+        if steering is not None and getattr(steering, "is_active", False):
+            from npc_engine.steering import steer_capability_priorities
+            contexts = steer_capability_priorities(contexts, steering)
+        else:
+            contexts.sort(key=lambda c: c.priority, reverse=True)
 
         fragments = []
         used_tokens = 0
