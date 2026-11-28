@@ -36,6 +36,19 @@ from npc_engine.social.reputation import ReputationRipple
 logger = logging.getLogger("NPCEngine")
 
 
+def use_pinned_moods() -> None:
+    """Make PIE build npc-engine's emotional state, the one that can pin a mood.
+
+    PIE keeps its own capability registry and its own older copies, so what npc-engine
+    registers never reaches the managers PIE builds, and set_mood crashed on them. PIE's
+    copies are imported first so that they can't replace this one afterwards.
+    """
+    import engine.capabilities  # noqa: F401
+    from engine.npc_capabilities import CapabilityRegistry
+    from npc_engine.capabilities import EmotionalStateCapability
+    CapabilityRegistry.register(EmotionalStateCapability)
+
+
 class NPCEngine:
     """
     NPC intelligence layer built on PIE.
@@ -146,6 +159,7 @@ class NPCEngine:
         # Register npc-engine's capabilities into PIE's registry
         # (importing the package auto-registers via decorators)
         import npc_engine.capabilities  # noqa: F401
+        use_pinned_moods()
 
         # Initialize PIE (loads model, router, modules, memory, etc.)
         self.pie.initialize()
