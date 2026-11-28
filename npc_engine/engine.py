@@ -141,6 +141,12 @@ class NPCEngine:
         # Story Director (world-level narrative overseer, set up in initialize())
         self.story_director = None
 
+        # Roles first (npc_engine/roles): answers what the role settles without the model.
+        # Built in initialize() once profiles are loaded; `route_stats` counts who answered.
+        self.roles = None
+        self.route_stats = {"roles": 0, "model": 0}
+        self.last_route: dict = {}
+
     def initialize(self) -> None:
         """Initialize PIE engine, register capabilities, inject examples, load social graph."""
         # Register npc-engine's capabilities into PIE's registry
@@ -172,6 +178,16 @@ class NPCEngine:
             )
         else:
             logger.info("No social graph configured — gossip disabled")
+
+        # Roles first — model-free answers from role + profile + story grammar.
+        if self.config.roles_mode != "off":
+            from npc_engine.postgen import WORLD_KNOWN_TERMS
+            from npc_engine.roles import RoleResponder
+            self.roles = RoleResponder(
+                {nid: self._role_profile(n) for nid, n in self.pie.npc_knowledge.profiles.items()},
+                world_dir=self.config.world_dir, known_terms=WORLD_KNOWN_TERMS,
+            )
+            logger.info("Roles-first layer on (roles_mode=%s)", self.config.roles_mode)
 
         # Story Director — world-level narrative overseer.
         # Must be last: needs base_model loaded (via pie.initialize()) and
@@ -219,13 +235,20 @@ class NPCEngine:
                 kg = mgr.capabilities["knowledge_gate"]
                 kg.build_context(user_input, mgr.shared_state)
 
+        # Roles first: when the NPC's role, profile and the story grammar settle the line, answer
+        # it without the model (and without postgen, which repairs model output). Otherwise the
+        # line goes to PIE exactly as before.
+        response = self._roles_first(active_npc, user_input) if active_npc else None
+        via_roles = response is not None
+
         # Delegate to PIE's full pipeline (handles routing, experts,
         # capabilities, quest injection, caching, memory — everything)
-        response = self.pie.process(user_input)
+        if not via_roles:
+            response = self.pie.process(user_input)
 
         # Post-generation validation & repair — catches common model failures
         # (identity bleed, hallucination, echo, meta-gaming, OOD, etc.)
-        if self.postgen_enabled and active_npc:
+        if self.postgen_enabled and active_npc and not via_roles:
             try:
                 npc = self.pie.npc_knowledge.get(active_npc)
                 profile = None
@@ -321,6 +344,96 @@ class NPCEngine:
                 logger.debug(f"Story Director dialogue auto-feed failed: {e}")
 
         return response
+
+    # ── Roles first ──────────────────────────────────────────────────────────────────────────
+
+    @staticmethod
+    def _role_profile(npc) -> dict:
+        """An NPCKnowledge as the profile dict the role layer reads (the NPC YAML shape), with
+        the Director's runtime facts and quests included."""
+        return {
+            "identity": dict(getattr(npc, "identity", {}) or {}),
+            "world_facts": list(getattr(npc, "world_facts", []) or []),
+            "personal_knowledge": list(getattr(npc, "personal_knowledge", []) or []),
+            "dynamic_world_facts": list(getattr(npc, "dynamic_world_facts", []) or []),
+            "dynamic_personal_knowledge": list(getattr(npc, "dynamic_personal_knowledge", []) or []),
+            "active_quests": [
+                {"id": q.id, "name": q.name, "description": q.description, "status": q.status,
+                 "reward": q.reward, "objectives": list(q.objectives or [])}
+                for q in getattr(npc, "quests", []) or []
+                if getattr(q, "status", "available") not in ("failed", "locked", "refused")
+            ],
+            "capabilities": dict(getattr(npc, "capability_configs", {}) or {}),
+        }
+
+    def _roles_first(self, npc_id: str, user_input: str):
+        """The role layer's reply as the JSON string the game receives, or None to use the model.
+        A rules reply still runs the capabilities' post-processing (trust, mood, scratchpad) and
+        goes into PIE's conversation memory, so the next model turn sees it."""
+        if self.roles is None:
+            return None
+        npc = self.pie.npc_knowledge.get(npc_id)
+        if npc is None:
+            return None
+        from npc_engine.roles import Deferral, NPCState
+        import json
+        self.roles.profiles[npc_id] = self._role_profile(npc)
+        mgr = self._ensure_capability_manager(npc_id)
+        caps = mgr.capabilities if mgr else {}
+        trust_cfg = (npc.capability_configs or {}).get("trust", {}) or {}
+        thresholds = trust_cfg.get("thresholds", {}) or {}
+        state = NPCState(
+            trust=int(getattr(caps.get("trust"), "level", trust_cfg.get("initial_level", 50))),
+            trusted_at=int(thresholds.get("trusted", 75)),
+            wary_below=int(thresholds.get("neutral", 25)),
+            mood=str(getattr(caps.get("emotional_state"), "mood", "") or ""),
+            unlocked=set(getattr(caps.get("knowledge_gate"), "unlocked_ids", set()) or set()),
+            quest_status={q.id: q.status for q in npc.quests},
+            events=[e.description for e in npc.events[-3:]],
+        )
+        try:
+            out = self.roles.respond(npc_id, user_input, state)
+        except Exception:
+            logger.exception("Roles layer failed; using the model")
+            out = Deferral("roles layer error")
+        if isinstance(out, Deferral):
+            self.route_stats["model"] += 1
+            self.last_route = {"via": "model", "npc": npc_id, "reason": out.reason}
+            return None
+        response = json.dumps(out.as_dict())
+        self.route_stats["roles"] += 1
+        self.last_route = {"via": "roles", "npc": npc_id, "act": out.act}
+        if mgr and mgr.capabilities:
+            try:
+                mgr.build_all_contexts(user_input, token_budget=200)
+                mgr.process_all_responses(response, user_input)
+            except Exception:
+                logger.exception("Capability post-processing failed for a roles reply")
+        try:
+            self.pie.memory.add_interaction("user", user_input)
+            self.pie.memory.add_interaction("assistant", response)
+        except Exception:
+            logger.debug("PIE memory unavailable for a roles reply")
+        return response
+
+    def propose_follow_up(self, quest_id: str) -> dict:
+        """The quest a resolved quest's consequences open (story grammar, section 16), proposed to
+        the NPC whose goals it touches most. Proposes only: adding it is the caller's decision."""
+        from npc_engine.roles.emergence import follow_up
+        profiles = {nid: self._role_profile(n) for nid, n in self.pie.npc_knowledge.profiles.items()}
+        for nid, p in profiles.items():
+            for q in p["active_quests"]:
+                if q["id"] == quest_id:
+                    prop = follow_up(q, nid, profiles)
+                    return prop or {"error": f"no follow-up rule for quest '{quest_id}'"}
+        return {"error": f"Quest '{quest_id}' not found"}
+
+    def get_route_stats(self) -> dict:
+        """How many lines the role layer answered and how many went to the model."""
+        total = sum(self.route_stats.values())
+        return {**self.route_stats, "total": total,
+                "roles_share": round(self.route_stats["roles"] / total, 3) if total else 0.0,
+                "mode": self.config.roles_mode, "last": self.last_route}
 
     def switch_npc(self, npc_id: str) -> dict:
         """Switch the active NPC. Returns NPC info dict."""
@@ -444,6 +557,9 @@ class NPCEngine:
         if not tracker_ok and not npc_flipped:
             return {"error": f"Quest '{quest_id}' not found"}
 
+        # A completed quest moves the giver: trust up, word of it travels, the ripple follows.
+        # (This block sat after the return above, unreachable, so completions changed nothing.)
+        if given_by:
             # Trust boost for completing a quest
             mgr = self._ensure_capability_manager(given_by)
             if mgr and "trust" in mgr.capabilities:

@@ -1,0 +1,63 @@
+# How Anima uses the story grammar (taxonomy.yaml) -- authored here, not imported.
+#
+# cues        words in a quest's description or objectives that mark this objective type
+#             (one regex alternation per type; whole words, lower case)
+# motive      the motivation (M) a quest giver usually has for it
+# arc         the story arc (A) it usually serves
+# report      what the giver says when the player reports it done ({quest} = quest name)
+# next        the follow-up objective a resolved quest of this type tends to open (section 16:
+#             "generate subsequent problems from the consequences of those changes")
+#
+# Classification takes the strongest cue match over description + objectives; the first
+# objective's own type, when it has one, leads the chain.
+
+quest_types:
+  Q01: {cues: "find|locate|search|trace|whereabouts|missing", motive: M08, arc: A09, report: "You found them? Tell me everything.", next: Q13}
+  Q02: {cues: "explore|venture|tunnels|cavern|caves", motive: M10, arc: A02, report: "What did you find down there?", next: Q04}
+  Q03: {cues: "scout|spotted|sightings|report any", motive: M02, arc: A32, report: "What did you see?", next: Q16}
+  Q05: {cues: "track|trail|tracks|follow", motive: M12, arc: A08, report: "Where did the trail lead?", next: Q23}
+  Q06: {cues: "recover|retrieve|stolen|bring back|return it", motive: M04, arc: A01, report: "You have it? Let me see.", next: Q12}
+  Q07: {cues: "gather|collect|herbs|flowers|harvest|moonpetal", motive: M13, arc: A31, report: "You brought them? Bless you.", next: Q47}
+  Q10: {cues: "trade|bring .* something|exchange|barter|for a favor|something valuable", motive: M04, arc: A01, report: "A deal's a deal.", next: Q39}
+  Q12: {cues: "deliver|carry|take this to|message", motive: M13, arc: A01, report: "It's delivered? Good.", next: Q32}
+  Q13: {cues: "escort|accompany|see .* safely", motive: M08, arc: A09, report: "They made it? Thank you.", next: Q16}
+  Q16: {cues: "defend|protect|patrol|guard the|hold the|join the patrol", motive: M02, arc: A32, report: "The wall held? Good work.", next: Q05}
+  Q21: {cues: "clear it out|defeat|fight|drive out|eliminate|kill|slay", motive: M02, arc: A11, report: "It's dealt with? Then I owe you.", next: Q36}
+  Q26: {cues: "infiltrate|sneak into|get inside", motive: M10, arc: A19, report: "You got in? What did you learn?", next: Q40}
+  Q29: {cues: "rescue|free them|save them", motive: M08, arc: A09, report: "They're safe? Thank you.", next: Q47}
+  Q31: {cues: "persuade|convince", motive: M05, arc: A19, report: "They agreed? Well done.", next: Q32}
+  Q33: {cues: "recruit|win over", motive: M07, arc: A20, report: "They're with us now?", next: Q16}
+  Q36: {cues: "investigate|find out why|source of|what happened|who is|find who|mystery|corruption", motive: M10, arc: A03, report: "So, what did you find?", next: Q40}
+  Q38: {cues: "solve|riddle|puzzle", motive: M10, arc: A03, report: "Solved it? Clever.", next: Q51}
+  Q40: {cues: "expose|reveal|show everyone", motive: M12, arc: A19, report: "Everyone knows now.", next: Q50}
+  Q41: {cues: "craft|forge|make a|brew", motive: M15, arc: A34, report: "Let me see your work.", next: Q12}
+  Q46: {cues: "repair|restore the|fix|relight|restore the light", motive: M13, arc: A31, report: "It works again?", next: Q16}
+  Q47: {cues: "heal|cure|remedy|tend the", motive: M08, arc: A31, report: "They'll live? Thank you.", next: Q48}
+  Q48: {cues: "cleanse|purify|bless", motive: M14, arc: A31, report: "It's clean again?", next: Q16}
+  Q53: {cues: "prove|show your worth|earn", motive: M06, arc: A26, report: "You've proved yourself.", next: Q55}
+
+# The quest type a reported success leads the giver to talk about next, when no type matched.
+default_report: "It's done? Thank you."
+
+# Modifiers (X codes) cued by a quest's wording.
+modifiers:
+  X01: "before dawn|by nightfall|only bloom at night|before .* (dawn|dusk)|deadline|days left"   # Timed
+  X02: "unseen|without being seen|stealth|sneak"                                                 # Stealth
+  X14: "night|at dusk|sunset|midnight|forest|cavern|tunnels"                                     # Environmental hazard
+  X16: "someone else|rival|before they do"                                                       # Competing agent
+  X19: "find out why|source of|something bigger|strange"                                         # Hidden objective
+
+# Follow-ups (section 16): when a quest of one type resolves, the problem its resolution opens.
+# Keyed by the NEXT objective type. {subject} = the resolved quest's name; {giver} = who gave it.
+# Plain on purpose -- a game (or the model, where wanted) can dress the line up.
+follow_ups:
+  Q04: {name: "Map the way: {subject}", text: "After \"{subject}\" the way is open. Map it before anyone else goes in.", steps: ["Go back in", "Map every passage", "Bring the map back"]}
+  Q05: {name: "Who was behind it: {subject}", text: "After \"{subject}\" one thing is plain: someone was behind it. Follow their trail.", steps: ["Look for signs", "Follow the trail", "Find who left it"]}
+  Q12: {name: "Deliver it: {subject}", text: "What came out of \"{subject}\" has to reach the right hands.", steps: ["Take it", "Carry it safely", "Hand it over"]}
+  Q13: {name: "Bring them home: {subject}", text: "After \"{subject}\", found is not the same as safe. Bring them home.", steps: ["Go back for them", "Keep them safe on the road", "See them home"]}
+  Q16: {name: "Hold the line: {subject}", text: "\"{subject}\" will draw attention. The place needs guarding now.", steps: ["Watch the approaches", "Hold until morning", "Report what came"]}
+  Q36: {name: "What started it: {subject}", text: "\"{subject}\" is settled, but something started it. Find out what.", steps: ["Search where it began", "Ask who saw it first", "Find the cause"]}
+  Q39: {name: "Is it real: {subject}", text: "What came out of \"{subject}\" may not be what it seems. Have it looked at.", steps: ["Take it to someone who knows", "Learn what it is"]}
+  Q40: {name: "The truth: {subject}", text: "What came to light in \"{subject}\" can't stay quiet. People need to know.", steps: ["Gather what proves it", "Tell those who must hear it"]}
+  Q47: {name: "Put it to use: {subject}", text: "What was gathered in \"{subject}\" is ready. Someone needs it.", steps: ["Bring it to the sick", "See them mended"]}
+  Q55: {name: "Earned: {subject}", text: "You proved yourself in \"{subject}\". There's a rite for those who do.", steps: ["Come to the rite", "Take the oath"]}

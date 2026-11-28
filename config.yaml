@@ -19,3 +19,8 @@ trust_ripple:
   positive_factor: 0.3
   negative_factor: 0.15
   max_ripple: 10
+
+# Roles first, model where necessary (docs/ROLES_FIRST.md): "first" answers what the NPC's role,
+# profile and the story grammar settle with no model; "off" sends every line to the model.
+roles:
+  mode: first

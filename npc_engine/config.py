@@ -58,6 +58,12 @@ class NPCEngineConfig:
     # Starting NPC
     active_npc: str = ""
 
+    # Roles first, model where necessary (npc_engine/roles, docs/ROLES_FIRST.md):
+    #   "first" -- the role layer answers what the NPC's role, profile and the story grammar settle;
+    #              everything else goes to the model as before.
+    #   "off"   -- every line goes to the model (the behaviour before the role layer).
+    roles_mode: str = "first"
+
     def __post_init__(self):
         """Derive paths from world_dir."""
         world = Path(self.world_dir)
@@ -88,6 +94,7 @@ class NPCEngineConfig:
             world_name=data.get("world_name", ""),
             pie_config=data.get("pie_config", ""),
             active_npc=data.get("active_npc", ""),
+            roles_mode=str((data.get("roles") or {}).get("mode", "first")),
         )
 
         # Gossip rules
