@@ -142,6 +142,10 @@ Player Input
 
 All capabilities are **programmatic** (rule-based, not model-generated). They inject context pre-generation and update state post-generation via heuristics.
 
+**PIE must build these classes, not its own copies.** PIE has its own capability registry and older copies (`plug-in-intelligence-engine/engine/capabilities/`, no gossip at all). `engine.use_npc_engine_capabilities()` registers npc-engine's six into PIE's registry after PIE's are imported. Until 2026-11-28 only emotional_state was registered, so gossip was skipped as "unknown capability" and trust's hostility streak (relational guard) never ran live. Change capabilities here; a test in `tests/test_set_mood.py` checks PIE builds them.
+
+Trust's +2 return-visit bonus is per visit (first talk, or back after `RETURN_VISIT_GAP_S` = 600 s), not per line.
+
 ## Social Systems
 
 ### Gossip Propagation

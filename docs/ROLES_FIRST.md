@@ -57,6 +57,13 @@ The danger of a front door is answering a line that needed the model. So:
   does, and the game confirms through `/quests/accept`. A claimed success gets acknowledged in
   character, but only the game completes a quest.
 
+Two things outrank the layer, because a rules reply skips postgen:
+
+- **A curator's topic gate.** A line the knowledge gate marks off-topic goes the model path, where
+  postgen returns the curator's redirect.
+- **The relational guard** (`NPC_ENGINE_RELATIONAL_GUARD=1`). A rules reply gets the same
+  withdrawal on a hostility streak and the same no-warmth-below-wary check as a model reply.
+
 A rules reply still runs the capabilities' post-processing (trust, mood, scratchpad) and goes into
 PIE's conversation memory, so a later model turn sees it. Gossip propagation, trust ripple and the
 Story Director feed run as before.

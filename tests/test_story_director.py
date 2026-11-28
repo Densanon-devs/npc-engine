@@ -6448,4 +6448,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # The whole run gets its own state files: a Director built by a test otherwise loads the
+    # real runtime state.json, and a pending player target left there by a live session (it
+    # outranks rotation in _pick_focus_npc) failed the focus tests intermittently.
+    _restore_suite_state = _isolate_state_file("suite")
+    try:
+        main()
+    finally:
+        _restore_suite_state()

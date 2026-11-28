@@ -138,10 +138,9 @@ def test_apology_trust_bonus_is_partial():
     after_insult = cap.level  # 30 +2 return -5 hostile = 27
     assert after_insult == 27
     cap.process_response("...", "I'm sorry.", shared)
-    # +2 return +2 apology = 31 — one apology does NOT refund the -5
-    # relative to the pre-insult trajectory (two civil turns would have
-    # reached 34).
-    assert cap.level == 31
+    # +2 apology = 29 (the return-visit bonus is per visit, not per line):
+    # one apology does NOT refund the -5 — trust stays below the pre-insult 30.
+    assert cap.level == 29
 
 
 def test_streak_survives_state_roundtrip():

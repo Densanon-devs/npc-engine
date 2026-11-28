@@ -37,17 +37,24 @@ from npc_engine.social.reputation import ReputationRipple
 logger = logging.getLogger("NPCEngine")
 
 
-def use_pinned_moods() -> None:
-    """Make PIE build npc-engine's emotional state, the one that can pin a mood.
+def use_npc_engine_capabilities() -> None:
+    """Make PIE build npc-engine's capabilities, not its own older copies.
 
-    PIE keeps its own capability registry and its own older copies, so what npc-engine
-    registers never reaches the managers PIE builds, and set_mood crashed on them. PIE's
-    copies are imported first so that they can't replace this one afterwards.
+    PIE keeps its own capability registry and copies, so what npc-engine registers never
+    reached the managers PIE builds: set_mood crashed (no pin_mood), the relational guard's
+    hostility streak and staged trust recovery never ran (PIE's trust lacks them), and
+    gossip was skipped as an unknown capability. The other copies are identical apart from
+    their import line. PIE's are imported first so they can't replace these afterwards.
     """
     import engine.capabilities  # noqa: F401
     from engine.npc_capabilities import CapabilityRegistry
-    from npc_engine.capabilities import EmotionalStateCapability
-    CapabilityRegistry.register(EmotionalStateCapability)
+    from npc_engine import capabilities as ours
+    for cls in (ours.ScratchpadCapability, ours.TrustCapability, ours.EmotionalStateCapability,
+                ours.GoalsCapability, ours.KnowledgeGateCapability, ours.GossipCapability):
+        CapabilityRegistry.register(cls)
+
+
+use_pinned_moods = use_npc_engine_capabilities  # the name the set_mood fix shipped under
 
 
 class NPCEngine:
@@ -173,7 +180,7 @@ class NPCEngine:
         # Register npc-engine's capabilities into PIE's registry
         # (importing the package auto-registers via decorators)
         import npc_engine.capabilities  # noqa: F401
-        use_pinned_moods()
+        use_npc_engine_capabilities()
 
         # Initialize PIE (loads model, router, modules, memory, etc.)
         self.pie.initialize()
@@ -412,6 +419,13 @@ class NPCEngine:
         self.roles.profiles[npc_id] = self._role_profile(npc)
         mgr = self._ensure_capability_manager(npc_id)
         caps = mgr.capabilities if mgr else {}
+        # A curator's topic gate outranks the role layer: an off-topic line gets the redirect,
+        # which postgen applies on the model path.
+        kg_state = (mgr.shared_state.get("knowledge_gate", {}) if mgr else {}) or {}
+        if kg_state.get("query_on_topic") is False:
+            self.route_stats["model"] += 1
+            self.last_route = {"via": "model", "npc": npc_id, "reason": "off-topic for the topic gate"}
+            return None
         trust_cfg = (npc.capability_configs or {}).get("trust", {}) or {}
         thresholds = trust_cfg.get("thresholds", {}) or {}
         state = NPCState(
@@ -441,11 +455,38 @@ class NPCEngine:
                 mgr.process_all_responses(response, user_input)
             except Exception:
                 logger.exception("Capability post-processing failed for a roles reply")
+        if mgr:
+            response = self._relational_guard_roles(npc_id, mgr, response)
         try:
             self.pie.memory.add_interaction("user", user_input)
             self.pie.memory.add_interaction("assistant", response)
         except Exception:
             logger.debug("PIE memory unavailable for a roles reply")
+        return response
+
+    def _relational_guard_roles(self, npc_id: str, mgr, response: str) -> str:
+        """The relational guard's two checks for a roles reply, which skips postgen: withdrawal on
+        a hostility streak (this turn included, counted by the trust capability just now), and no
+        warm reply below the wary line. Off unless NPC_ENGINE_RELATIONAL_GUARD is set."""
+        if not self.relational_guard_enabled:
+            return response
+        ts = mgr.shared_state.get("trust")
+        if not isinstance(ts, dict):
+            return response
+        import json
+        from npc_engine.postgen import (TIER_GUARD_FALLBACK, WITHDRAWAL_STREAK_THRESHOLD,
+                                        build_withdrawal, detect_tier_violation)
+        streak = int(ts.get("consecutive_negative", 0) or 0)
+        if streak >= WITHDRAWAL_STREAK_THRESHOLD:
+            self.last_route["guard"] = "withdrawal"
+            return json.dumps(build_withdrawal(streak))
+        try:
+            dialogue = json.loads(response).get("dialogue", "")
+        except (ValueError, AttributeError):
+            return response
+        if detect_tier_violation(dialogue, int(ts.get("level", 100) or 0)):
+            self.last_route["guard"] = "tier"
+            return json.dumps(TIER_GUARD_FALLBACK)
         return response
 
     def propose_follow_up(self, quest_id: str) -> dict:

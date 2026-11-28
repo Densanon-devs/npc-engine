@@ -412,8 +412,8 @@ def test_tick_runs_with_predictive_layer_enabled():
             "fresh ledger + unfitted prior must be cold"
         state = director.get_state()
         assert state["predictive"]["enabled"] is True
-        assert state["predictive"]["boost_enabled"] is True, \
-            "boost promoted to default-on (plan step 5, two clean boosted cycles)"
+        assert state["predictive"]["boost_enabled"] is False, \
+            "boost is default-off (merged observe-only, 626fabf)"
         assert state["predictive"]["last_prediction"] is not None
         assert state["predictive"]["observation_count"] >= 1
     finally:

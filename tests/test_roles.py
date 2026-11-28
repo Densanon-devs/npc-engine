@@ -199,6 +199,52 @@ def test_a_resolved_quest_proposes_the_next_problem():
     assert follow_up(stone, "pip", p)["given_by"] == "mara"  # carried on by whose goals it touches
 
 
+# ── Engine wiring: what outranks the role layer ──────────────────────────────────────────────
+
+def _engine_stub(world, npc_id, shared_state, guard=False):
+    """An NPCEngine with just the parts _roles_first touches; no PIE, no model."""
+    from types import SimpleNamespace
+    from npc_engine.engine import NPCEngine
+    from npc_engine.knowledge import NPCKnowledgeManager
+    eng = NPCEngine.__new__(NPCEngine)
+    kn = NPCKnowledgeManager(str(ROOT / "data" / "worlds" / world / "npc_profiles"))
+    eng.pie = SimpleNamespace(npc_knowledge=kn, memory=SimpleNamespace(add_interaction=lambda *a: None),
+                              capability_managers={})
+    mgr = SimpleNamespace(capabilities={}, shared_state=shared_state)
+    eng._ensure_capability_manager = lambda nid: mgr
+    eng.roles = _responder(world)
+    eng.route_stats = {"roles": 0, "model": 0}
+    eng.last_route = {}
+    eng.relational_guard_enabled = guard
+    return eng
+
+
+def test_the_topic_gate_outranks_the_role_layer():
+    world = "creation_museum"
+    npc = next(iter(_profiles(world)))
+    on = _engine_stub(world, npc, {"knowledge_gate": {"query_on_topic": True}})
+    assert on._roles_first(npc, "Hello there!") is not None
+    off = _engine_stub(world, npc, {"knowledge_gate": {"query_on_topic": False}})
+    assert off._roles_first(npc, "Hello there!") is None
+    assert off.last_route["reason"].startswith("off-topic")
+
+
+def test_the_relational_guard_covers_roles_replies():
+    import json
+    from npc_engine.postgen import TIER_GUARD_FALLBACK
+    hostile = {"trust": {"level": 10, "consecutive_negative": 3}}
+    eng = _engine_stub("ashenvale", "bess", hostile, guard=True)
+    out = json.loads(eng._roles_first("bess", "You're useless."))
+    assert eng.last_route.get("guard") == "withdrawal" and out["dialogue"]
+    warm = '{"dialogue": "Oh, how wonderful to see you, dear friend! Welcome, welcome!", "emotion": "happy"}'
+    low = {"trust": {"level": 10, "consecutive_negative": 0}}
+    g = _engine_stub("ashenvale", "bess", low, guard=True)
+    g.last_route = {}
+    assert json.loads(g._relational_guard_roles("bess", g._ensure_capability_manager("bess"), warm)) == TIER_GUARD_FALLBACK
+    off = _engine_stub("ashenvale", "bess", low, guard=False)
+    assert off._relational_guard_roles("bess", off._ensure_capability_manager("bess"), warm) == warm
+
+
 # ── Precision floors (the benches; a regression here is a false positive coming back) ────────
 
 def test_precision_floors():

@@ -7,7 +7,7 @@ reduced future workload and unlocked higher-tier opportunities.
 
 Trust is adjusted PROGRAMMATICALLY using heuristics:
   - Quest completion: +10
-  - Return visit: +2
+  - Return visit (first talk, or back after RETURN_VISIT_GAP_S): +2
   - Polite greeting: +1
   - Hostile language: -5
   - Quest failure: -5
@@ -46,6 +46,9 @@ _NEGATIVE_PATTERNS = [
     r"\b(?:die|kill you|attack|fight|threaten)\b",
     r"\b(?:useless|worthless|pathetic|waste)\b",
 ]
+
+# Seconds away before talking again counts as a return visit (+2).
+RETURN_VISIT_GAP_S = 600
 
 _APOLOGY_PATTERNS = [
     r"\b(?:sorry|apologi[sz]e|my apologies|apology)\b",
@@ -142,11 +145,15 @@ class TrustCapability(Capability):
     def process_response(self, response: str, query: str,
                          shared_state: dict) -> CapabilityUpdate:
         self._previous_level = self.level
+        now = time.time()
+        # A return visit is the first conversation or coming back after a gap, not every line:
+        # a per-line bonus let a player chat an NPC up to "trusted" and blunted insults to -3.
+        returning = self.interactions == 0 or now - self.last_interaction >= RETURN_VISIT_GAP_S
         self.interactions += 1
-        self.last_interaction = time.time()
+        self.last_interaction = now
 
         # Calculate trust delta from player query
-        delta = self._calculate_delta(query, shared_state)
+        delta = self._calculate_delta(query, shared_state, returning=returning)
         self.level = max(0, min(100, self.level + delta))
 
         # Hostility streak: hostile turns extend it; civil turns DECAY it
@@ -189,13 +196,14 @@ class TrustCapability(Capability):
             events=events,
         )
 
-    def _calculate_delta(self, query: str, shared_state: dict) -> int:
+    def _calculate_delta(self, query: str, shared_state: dict, returning: bool = True) -> int:
         """Calculate trust change from the player's query and game state."""
         delta = 0
         query_lower = query.lower()
 
         # Return visit bonus (player came back to talk)
-        delta += 2
+        if returning:
+            delta += 2
 
         # Positive sentiment
         for pattern in _POSITIVE_PATTERNS:

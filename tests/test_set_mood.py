@@ -34,3 +34,21 @@ def test_a_pinned_mood_resists_the_model_until_it_runs_out(tmp_path):
         assert emo.mood == "angry"
     emo.process_response(reply, "hello", mgr.shared_state)
     assert emo._pinned_turns == 0
+
+
+def test_pie_builds_npc_engines_capabilities(tmp_path):
+    """Trust with the hostility streak, and gossip, reach the managers PIE builds."""
+    import yaml
+    from pathlib import Path
+    use_pinned_moods()
+    from engine.npc_capabilities import CapabilityManager
+    prof = yaml.safe_load(open(Path(__file__).resolve().parent.parent / "data" / "worlds" / "port_blackwater"
+                               / "npc_profiles" / "finn.yaml", encoding="utf-8"))
+    mgr = CapabilityManager(npc_id="finn", capability_configs=prof["capabilities"], state_dir=str(tmp_path))
+    assert "gossip" in mgr.capabilities
+    trust = mgr.capabilities["trust"]
+    assert type(trust).__module__ == "npc_engine.capabilities.trust"
+    for line in ("You are useless.", "You fool.", "I hate you."):
+        mgr.build_all_contexts(line)
+        mgr.process_all_responses('{"dialogue": "Hm.", "emotion": "neutral"}', line)
+    assert mgr.shared_state["trust"]["consecutive_negative"] == 3
